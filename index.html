@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conway's Game of Life</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 1em;
+        }
+
+        #gameCanvas {
+            border: 2px solid #333;
+            display: block;
+            margin: 20px auto;
+            cursor: crosshair;
+            background: #fff;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        button.tertiary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .info {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: center;
+            margin: 15px 0;
+        }
+
+        .speed-control label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .speed-control input[type="range"] {
+            width: 200px;
+        }
+
+        .patterns {
+            margin-top: 20px;
+        }
+
+        .patterns h3 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .pattern-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .pattern-btn {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            font-size: 14px;
+            padding: 10px 20px;
+        }
+
+        .rules {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .rules h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .rules ul {
+            margin-left: 20px;
+        }
+
+        .rules li {
+            margin: 5px 0;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .container {
+                padding: 20px;
+            }
+
+            #gameCanvas {
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Conway's Game of Life</h1>
+        <p class="subtitle">Simulace celulárního automatu</p>
+
+        <div class="controls">
+            <button id="startBtn" onclick="toggleSimulation()">Start</button>
+            <button class="secondary" onclick="randomize()">Náhodná mřížka</button>
+            <button class="secondary" onclick="clear()">Vymazat</button>
+            <button class="tertiary" onclick="step()">Jeden krok</button>
+        </div>
+
+        <div class="speed-control">
+            <label for="speedSlider">Rychlost:</label>
+            <input type="range" id="speedSlider" min="1" max="60" value="10" oninput="updateSpeed(this.value)">
+            <span id="speedValue">10 FPS</span>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <div class="info">
+            <div class="info-item">
+                <div class="info-label">Generace</div>
+                <div class="info-value" id="generation">0</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Živé buňky</div>
+                <div class="info-value" id="population">0</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">FPS</div>
+                <div class="info-value" id="fps">0</div>
+            </div>
+        </div>
+
+        <div class="patterns">
+            <h3>Přednastavené vzory</h3>
+            <div class="pattern-buttons">
+                <button class="pattern-btn" onclick="loadPattern('glider')">Glider</button>
+                <button class="pattern-btn" onclick="loadPattern('blinker')">Blinker</button>
+                <button class="pattern-btn" onclick="loadPattern('toad')">Toad</button>
+                <button class="pattern-btn" onclick="loadPattern('beacon')">Beacon</button>
+                <button class="pattern-btn" onclick="loadPattern('pulsar')">Pulsar</button>
+                <button class="pattern-btn" onclick="loadPattern('gliderGun')">Glider Gun</button>
+            </div>
+        </div>
+
+        <div class="rules">
+            <h3>Pravidla hry</h3>
+            <ul>
+                <li><strong>Underpopulation:</strong> Živá buňka s méně než 2 živými sousedy umírá</li>
+                <li><strong>Survival:</strong> Živá buňka s 2-3 živými sousedy přežívá</li>
+                <li><strong>Overpopulation:</strong> Živá buňka s více než 3 živými sousedy umírá</li>
+                <li><strong>Reproduction:</strong> Mrtvá buňka s právě 3 živými sousedy ožívá</li>
+            </ul>
+            <p style="margin-top: 10px;"><strong>Tip:</strong> Klikněte na buňky pro jejich přepínání!</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const CELL_SIZE = 10;
+        const COLS = Math.floor(canvas.width / CELL_SIZE);
+        const ROWS = Math.floor(canvas.height / CELL_SIZE);
+
+        let grid = createEmptyGrid();
+        let isRunning = false;
+        let generation = 0;
+        let interval = null;
+        let fps = 10;
+        let lastTime = Date.now();
+        let frameCount = 0;
+
+        function createEmptyGrid() {
+            return Array(ROWS).fill(null).map(() => Array(COLS).fill(false));
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Vykreslení mřížky
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+
+            for (let i = 0; i <= ROWS; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, i * CELL_SIZE);
+                ctx.lineTo(canvas.width, i * CELL_SIZE);
+                ctx.stroke();
+            }
+
+            for (let i = 0; i <= COLS; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * CELL_SIZE, 0);
+                ctx.lineTo(i * CELL_SIZE, canvas.height);
+                ctx.stroke();
+            }
+
+            // Vykreslení buněk
+            ctx.fillStyle = '#667eea';
+            let population = 0;
+
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    if (grid[row][col]) {
+                        ctx.fillRect(
+                            col * CELL_SIZE + 1,
+                            row * CELL_SIZE + 1,
+                            CELL_SIZE - 2,
+                            CELL_SIZE - 2
+                        );
+                        population++;
+                    }
+                }
+            }
+
+            document.getElementById('population').textContent = population;
+
+            // Výpočet FPS
+            frameCount++;
+            const now = Date.now();
+            if (now - lastTime >= 1000) {
+                document.getElementById('fps').textContent = frameCount;
+                frameCount = 0;
+                lastTime = now;
+            }
+        }
+
+        function countNeighbors(row, col) {
+            let count = 0;
+            for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                    if (i === 0 && j === 0) continue;
+
+                    const newRow = (row + i + ROWS) % ROWS;
+                    const newCol = (col + j + COLS) % COLS;
+
+                    if (grid[newRow][newCol]) count++;
+                }
+            }
+            return count;
+        }
+
+        function nextGeneration() {
+            const newGrid = createEmptyGrid();
+
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    const neighbors = countNeighbors(row, col);
+                    const cell = grid[row][col];
+
+                    if (cell && (neighbors === 2 || neighbors === 3)) {
+                        newGrid[row][col] = true;
+                    } else if (!cell && neighbors === 3) {
+                        newGrid[row][col] = true;
+                    }
+                }
+            }
+
+            grid = newGrid;
+            generation++;
+            document.getElementById('generation').textContent = generation;
+            draw();
+        }
+
+        function toggleSimulation() {
+            isRunning = !isRunning;
+            const btn = document.getElementById('startBtn');
+
+            if (isRunning) {
+                btn.textContent = 'Pause';
+                interval = setInterval(nextGeneration, 1000 / fps);
+            } else {
+                btn.textContent = 'Start';
+                clearInterval(interval);
+            }
+        }
+
+        function randomize() {
+            grid = createEmptyGrid();
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    grid[row][col] = Math.random() > 0.7;
+                }
+            }
+            generation = 0;
+            document.getElementById('generation').textContent = generation;
+            draw();
+        }
+
+        function clear() {
+            if (isRunning) toggleSimulation();
+            grid = createEmptyGrid();
+            generation = 0;
+            document.getElementById('generation').textContent = generation;
+            draw();
+        }
+
+        function step() {
+            if (isRunning) toggleSimulation();
+            nextGeneration();
+        }
+
+        function updateSpeed(value) {
+            fps = parseInt(value);
+            document.getElementById('speedValue').textContent = fps + ' FPS';
+            if (isRunning) {
+                clearInterval(interval);
+                interval = setInterval(nextGeneration, 1000 / fps);
+            }
+        }
+
+        function loadPattern(pattern) {
+            clear();
+            const centerRow = Math.floor(ROWS / 2);
+            const centerCol = Math.floor(COLS / 2);
+
+            const patterns = {
+                glider: [
+                    [0, 1, 0],
+                    [0, 0, 1],
+                    [1, 1, 1]
+                ],
+                blinker: [
+                    [1, 1, 1]
+                ],
+                toad: [
+                    [0, 1, 1, 1],
+                    [1, 1, 1, 0]
+                ],
+                beacon: [
+                    [1, 1, 0, 0],
+                    [1, 1, 0, 0],
+                    [0, 0, 1, 1],
+                    [0, 0, 1, 1]
+                ],
+                pulsar: [
+                    [0,0,1,1,1,0,0,0,1,1,1,0,0],
+                    [0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                    [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                    [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                    [0,0,1,1,1,0,0,0,1,1,1,0,0],
+                    [0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    [0,0,1,1,1,0,0,0,1,1,1,0,0],
+                    [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                    [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                    [1,0,0,0,0,1,0,1,0,0,0,0,1],
+                    [0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    [0,0,1,1,1,0,0,0,1,1,1,0,0]
+                ],
+                gliderGun: [
+                    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0],
+                    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0],
+                    [0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1],
+                    [0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1],
+                    [1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    [1,1,0,0,0,0,0,0,0,0,1,0,0,0,1,0,1,1,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0],
+                    [0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0],
+                    [0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+                    [0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+                ]
+            };
+
+            const patternData = patterns[pattern];
+            const offsetRow = centerRow - Math.floor(patternData.length / 2);
+            const offsetCol = centerCol - Math.floor(patternData[0].length / 2);
+
+            for (let row = 0; row < patternData.length; row++) {
+                for (let col = 0; col < patternData[row].length; col++) {
+                    const gridRow = offsetRow + row;
+                    const gridCol = offsetCol + col;
+                    if (gridRow >= 0 && gridRow < ROWS && gridCol >= 0 && gridCol < COLS) {
+                        grid[gridRow][gridCol] = patternData[row][col] === 1;
+                    }
+                }
+            }
+
+            draw();
+        }
+
+        // Klikání na canvas
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            const col = Math.floor(x / CELL_SIZE);
+            const row = Math.floor(y / CELL_SIZE);
+
+            if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+                grid[row][col] = !grid[row][col];
+                draw();
+            }
+        });
+
+        // Drag to draw
+        let isDrawing = false;
+        let drawMode = true;
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const col = Math.floor(x / CELL_SIZE);
+            const row = Math.floor(y / CELL_SIZE);
+
+            if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+                drawMode = !grid[row][col];
+                grid[row][col] = drawMode;
+                draw();
+            }
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDrawing) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const col = Math.floor(x / CELL_SIZE);
+            const row = Math.floor(y / CELL_SIZE);
+
+            if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+                grid[row][col] = drawMode;
+                draw();
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDrawing = false;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            isDrawing = false;
+        });
+
+        // Inicializace
+        draw();
+    </script>
+</body>
+</html>
